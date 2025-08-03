@@ -1,0 +1,56 @@
+steps:
+  # Step 1: Clone repository
+  - name: 'gcr.io/cloud-builders/git'
+    args: ['clone', 'https://github.com/your-username/gcp-mlops.git', '/workspace']
+  
+  # Step 2: Install dependencies
+  - name: 'python:3.9'
+    entrypoint: 'pip'
+    args: ['install', '-r', 'requirements.txt']
+  
+  # Step 3: Run tests
+  - name: 'python:3.9'
+    entrypoint: 'python'
+    args: ['-m', 'pytest', 'tests/', '-v']
+  
+  # Step 4: Build Docker image
+  - name: 'gcr.io/cloud-builders/docker'
+    args: [
+      'build',
+      '-t', '${_ARTIFACT_REGISTRY_URL}/ml-pipeline:$BUILD_ID',
+      '-t', '${_ARTIFACT_REGISTRY_URL}/ml-pipeline:latest',
+      '.'
+    ]
+  
+  # Step 5: Push Docker image
+  - name: 'gcr.io/cloud-builders/docker'
+    args: ['push', '${_ARTIFACT_REGISTRY_URL}/ml-pipeline:$BUILD_ID']
+  
+  - name: 'gcr.io/cloud-builders/docker'
+    args: ['push', '${_ARTIFACT_REGISTRY_URL}/ml-pipeline:latest']
+  
+  # Step 6: Deploy to Vertex AI
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: 'gcloud'
+    args: [
+      'ai', 'custom-jobs', 'create',
+      '--region=${_REGION}',
+      '--display-name=pipeline-$BUILD_ID',
+      '--config=vertex-ai-config.yaml'
+    ]
+
+# Substitutions
+substitutions:
+  _REGION: 'us-central1'
+  _ARTIFACT_REGISTRY_URL: '${_REGION}-docker.pkg.dev/${PROJECT_ID}/dev-docker'
+
+# Options
+options:
+  logging: CLOUD_LOGGING_ONLY
+  machineType: 'E2_STANDARD_4'
+
+# Timeout
+timeout: '1800s'
+
+# Tags
+tags: ['mlops', 'ci-cd', 'vertex-ai']

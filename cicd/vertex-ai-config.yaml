@@ -1,0 +1,46 @@
+# Vertex AI Custom Training Job Configuration
+displayName: "ML Training Pipeline"
+jobSpec:
+  workerPoolSpecs:
+    - machineSpec:
+        machineType: "n1-standard-4"
+        acceleratorType: "NVIDIA_TESLA_T4"
+        acceleratorCount: 1
+      replicaCount: 1
+      containerSpec:
+        imageUri: "${_ARTIFACT_REGISTRY_URL}/ml-pipeline:latest"
+        command: ["python3"]
+        args: ["-m", "ml_pipelines.training_pipeline"]
+        env:
+          - name: AIP_MODEL_DIR
+            value: "gs://${_MODEL_BUCKET}/models/${BUILD_ID}"
+          - name: AIP_DATA_FORMAT
+            value: "csv"
+          - name: AIP_TRAINING_DATA_URI
+            value: "gs://${_DATA_BUCKET}/training_data"
+          - name: AIP_VALIDATION_DATA_URI
+            value: "gs://${_DATA_BUCKET}/validation_data"
+          - name: AIP_TEST_DATA_URI
+            value: "gs://${_DATA_BUCKET}/test_data"
+          - name: PROJECT_ID
+            value: "${PROJECT_ID}"
+          - name: REGION
+            value: "${_REGION}"
+          - name: EXPERIMENT_NAME
+            value: "ml-experiment-${BUILD_ID}"
+          - name: RUN_ID
+            value: "${BUILD_ID}"
+  serviceAccount: "${_SERVICE_ACCOUNT_EMAIL}"
+  tensorboard: "projects/${PROJECT_NUMBER}/locations/${_REGION}/tensorboards/${_TENSORBOARD_ID}"
+
+# Scheduling
+scheduling:
+  restartJobOnWorkerRestart: false
+  timeout: "7200s"  # 2 hours
+
+# Labels
+labels:
+  environment: "dev"
+  team: "ml-engineering"
+  pipeline: "training"
+  build_id: "${BUILD_ID}"
